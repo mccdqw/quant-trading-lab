@@ -19,6 +19,7 @@ class Alpha1():
 
     def compute_meta_info(self, trade_range):
         '''
+        12-day smoothed, cross-sectionally standardized, contrarian bet against volume-confirmed closing strength
         mean_12(
             neg(
                 cszscre(

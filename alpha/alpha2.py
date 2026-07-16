@@ -19,6 +19,7 @@ class Alpha2():
 
     def compute_meta_info(self, trade_range):
         '''
+        mean reversion/intraday/session return reversal
         mean_12(neg(minus(const_1, div(open, close))))
         '''
 
