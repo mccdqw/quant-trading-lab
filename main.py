@@ -5,7 +5,6 @@ import pytz
 from datetime import datetime
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from alpha.alpha1 import Alpha1
 
 def get_sp500_tickers():
     # wikipedia having issues, hard coded list
@@ -83,6 +82,14 @@ tickers, ticker_dfs = get_ticker_dfs(start=period_start, end=period_end)
 testfor = 20
 tickers = tickers[:testfor]
 
+from alpha.alpha1 import Alpha1
+from alpha.alpha2 import Alpha2
+from alpha.alpha3 import Alpha3
+
 alpha1 = Alpha1(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
-portfolio_df = alpha1.run_simulation()
-print(portfolio_df)
+alpha2 = Alpha2(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
+alpha3 = Alpha3(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
+
+df1 = alpha1.run_simulation()
+df2 = alpha2.run_simulation()
+df3 = alpha3.run_simulation()
