@@ -5,6 +5,7 @@ import pytz
 from datetime import datetime
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from utils import save_pickle, load_pickle
 
 def get_sp500_tickers():
     # wikipedia having issues, hard coded list
@@ -90,6 +91,27 @@ alpha1 = Alpha1(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_en
 alpha2 = Alpha2(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
 alpha3 = Alpha3(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
 
-df1 = alpha1.run_simulation()
-df2 = alpha2.run_simulation()
-df3 = alpha3.run_simulation()
+# df1 = alpha1.run_simulation()
+# df2 = alpha2.run_simulation()
+# df3 = alpha3.run_simulation()
+df1, df2, df3 = load_pickle("simulations.obj")
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+plt.plot(df1.capital)
+plt.plot(df2.capital)
+plt.plot(df3.capital)
+plt.show()
+plt.close()
+
+nzr = lambda df: df.capital_return.loc[df.capital_return != 0].fillna(0)
+def plot_vol(r):
+    vol = r.rolling(25).std() * np.sqrt(252)
+    plt.plot(vol)
+    plt.show()
+    plt.close()
+plot_vol(nzr(df1))
+plot_vol(nzr(df2))
+plot_vol(nzr(df3))
+print(nzr(df1).std() * np.sqrt(252), nzr(df2).std() * np.sqrt(252), nzr(df3).std() * np.sqrt(252))

@@ -16,8 +16,8 @@ class Alpha2(Alpha):
 
     def post_compute(self, trade_range):
         for inst in self.insts:
-            self.alphas[inst]["alpha"] = self.alphas[inst]
-            self.alphas[inst]["alpha"] = self.dfs[inst]["alpha"].ffill()
+            self.dfs[inst]["alpha"] = self.alphas[inst]
+            self.dfs[inst]["alpha"] = self.dfs[inst]["alpha"].ffill()
             self.dfs[inst]["eligible"] = self.dfs[inst]["eligible"] \
                 & (~pd.isna(self.dfs[inst]["alpha"]))
         return

@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 from utils import Alpha
 
-class Alpha2(Alpha):
+class Alpha3(Alpha):
     
     def __init__(self, insts, dfs, start, end):
         super().__init__(insts, dfs, start, end)
@@ -20,7 +20,7 @@ class Alpha2(Alpha):
 
     def post_compute(self, trade_range):
         for inst in self.insts:
-            self.alphas[inst]["alpha"] = self.dfs[inst]["alpha"].ffill()
+            self.dfs[inst]["alpha"] = self.dfs[inst]["alpha"].ffill()
             self.dfs[inst]["eligible"] = self.dfs[inst]["eligible"] \
                 & (~pd.isna(self.dfs[inst]["alpha"]))
         return
