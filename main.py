@@ -99,19 +99,14 @@ df1, df2, df3 = load_pickle("simulations.obj")
 import matplotlib.pyplot as plt
 import numpy as np
 
-plt.plot(df1.capital)
-plt.plot(df2.capital)
-plt.plot(df3.capital)
-plt.show()
-plt.close()
-
+df1 = alpha1.run_simulation()
 nzr = lambda df: df.capital_return.loc[df.capital_return != 0].fillna(0)
 def plot_vol(r):
     vol = r.rolling(25).std() * np.sqrt(252)
     plt.plot(vol)
     plt.show()
     plt.close()
+
+plt.plot(df1.capital)
 plot_vol(nzr(df1))
-plot_vol(nzr(df2))
-plot_vol(nzr(df3))
-print(nzr(df1).std() * np.sqrt(252), nzr(df2).std() * np.sqrt(252), nzr(df3).std() * np.sqrt(252))
+print(nzr(df1).std() * np.sqrt(252))
