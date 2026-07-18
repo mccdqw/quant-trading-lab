@@ -86,27 +86,32 @@ tickers = tickers[:testfor]
 from alpha.alpha1 import Alpha1
 from alpha.alpha2 import Alpha2
 from alpha.alpha3 import Alpha3
+from utils import Portfolio
+import numpy as np
+import matplotlib.pyplot as plt
 
 alpha1 = Alpha1(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
 alpha2 = Alpha2(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
 alpha3 = Alpha3(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
 
-# df1 = alpha1.run_simulation()
-# df2 = alpha2.run_simulation()
-# df3 = alpha3.run_simulation()
-df1, df2, df3 = load_pickle("simulations.obj")
-
-import matplotlib.pyplot as plt
-import numpy as np
-
 df1 = alpha1.run_simulation()
-nzr = lambda df: df.capital_return.loc[df.capital_return != 0].fillna(0)
-def plot_vol(r):
-    vol = r.rolling(25).std() * np.sqrt(252)
-    plt.plot(vol)
-    plt.show()
-    plt.close()
+df2 = alpha2.run_simulation()
+df3 = alpha3.run_simulation()
+save_pickle("simulations.obj", (df1, df2, df3))
+# (df1, df2, df3) = load_pickle("simulations.obj")
+# df1 = df1.set_index("datetime", drop=True)
+# df2 = df2.set_index("datetime", drop=True)
+# df3 = df3.set_index("datetime", drop=True)
 
-plt.plot(df1.capital)
-plot_vol(nzr(df1))
-print(nzr(df1).std() * np.sqrt(252))
+portfolio = Portfolio(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end, stratdfs=[df1,df2,df3])
+df4 = portfolio.run_simulation()
+
+log_return = lambda df: np.log((1 + df.capital_return).cumprod())
+plt.plot(log_return(df1), label="1")
+plt.plot(log_return(df2), label="2")
+plt.plot(log_return(df3), label="3")
+plt.plot(log_return(df4), label="4")
+plt.show()
+
+nzr = lambda df: df.capital_return.loc[df.capital_return != 0]
+print(np.std(nzr(df4)) * np.sqrt(252))
