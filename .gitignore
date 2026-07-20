@@ -1,3 +1,9 @@
 /alpha/__pycache__/
 alpha/__pycache__/alpha1.cpython-313.pyc
 /__pycache__
+data/historical/__pycache__
+data/historical/fundamentals_bulk
+data/historical/simfin_data
+data/historical/prices
+ai/.env
+data/.env
