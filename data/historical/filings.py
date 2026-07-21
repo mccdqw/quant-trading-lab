@@ -52,22 +52,27 @@ def get_filing_document_url(ticker, fyear=None, period=None):
     return resolve_filing_document(latest["sourceLink"])
 
 
-"""Return up to n most recent *periodic* filings (those with both fyear and
-    period, i.e. actual quarterly/annual reports, skipping 8-Ks etc.).
-
-    Each item is (document_url, metadata) where metadata carries fyear, period,
-    and filingDate. Filings whose document can't be resolved are skipped.
+"""Return SimFin periodic filings (those with both fyear and period, i.e.
+    actual quarterly/annual reports, skipping 8-Ks) as (document_url, metadata)
+    pairs. If `years` is given, returns all periodic filings whose fyear is in
+    it; otherwise returns the `n` most recent. Metadata carries ticker, fyear,
+    period, and filingDate. Filings whose document can't be resolved are skipped.
 """
-def get_recent_filing_documents(ticker, n=4):
+def get_filing_documents(ticker, years=None, n=4):
     filings = fetch_filings(ticker)
     periodic = [f for f in filings if f.get("fyear") and f.get("period")]
     periodic.sort(key=lambda f: f["filingDate"], reverse=True)
+    if years:
+        periodic = [f for f in periodic if f.get("fyear") in years]
+    else:
+        periodic = periodic[:n]
 
     results = []
-    for f in periodic[:n]:
+    for f in periodic:
         url = resolve_filing_document(f["sourceLink"])
         if url:
             results.append((url, {
+                "ticker": ticker.upper(),
                 "fyear": f["fyear"],
                 "period": f["period"],
                 "filingDate": f["filingDate"],

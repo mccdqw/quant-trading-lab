@@ -107,10 +107,3 @@ def download_all_fundamentals():
                 out = data_dir / f"us_{dataset}_{variant}_{today_str}.csv"
                 df.to_csv(out, index=False)
                 print(f"wrote {out} ({len(df)} rows)")
-
-
-def main():
-    return
-
-if __name__ == "__main__":
-    main()
