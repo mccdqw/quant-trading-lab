@@ -4,6 +4,18 @@ import pandas as pd
 import numpy as np
 import random
 from copy import deepcopy
+import time
+from functools import wraps
+
+def timeme(func):
+    @wraps(func)
+    def timediff(*args, **kwargs):
+        a = time.time()
+        result = func(*args, **kwargs)
+        b = time.time()
+        print(f"@timeme: {func.__name__} took {b-a} seconds")
+        return result
+    return timediff
 
 def load_pickle(path):
     with lzma.open(path, "rb") as fp:
@@ -18,17 +30,17 @@ def get_pnl_stats(date, prev, portfolio_df, insts, idx, dfs):
     day_pnl = 0
     nominal_return = 0
     for inst in insts:
-        units = portfolio_df.loc[idx - 1, "{} units".format(inst)]
+        units = portfolio_df.at[idx - 1, "{} units".format(inst)]
         if units != 0:
-            delta = dfs[inst].loc[date, "close"] - dfs[inst].loc[prev, "close"]
+            delta = dfs[inst].at[date, "close"] - dfs[inst].at[prev, "close"]
             inst_pnl = delta * units
             day_pnl += inst_pnl
-            nominal_return += portfolio_df.loc[idx - 1, "{} w".format(inst)] * dfs[inst].loc[date, "return"]
-    capital_return = nominal_return * portfolio_df.loc[idx - 1, "leverage"]
-    portfolio_df.loc[idx, "capital"] = portfolio_df.loc[idx - 1, "capital"] + day_pnl
-    portfolio_df.loc[idx, "day_pnl"] = day_pnl
-    portfolio_df.loc[idx, "nominal_return"] = nominal_return
-    portfolio_df.loc[idx, "capital_return"] = capital_return
+            nominal_return += portfolio_df.at[idx - 1, "{} w".format(inst)] * dfs[inst].at[date, "return"]
+    capital_return = nominal_return * portfolio_df.at[idx - 1, "leverage"]
+    portfolio_df.at[idx, "capital"] = portfolio_df.at[idx - 1, "capital"] + day_pnl
+    portfolio_df.at[idx, "day_pnl"] = day_pnl
+    portfolio_df.at[idx, "nominal_return"] = nominal_return
+    portfolio_df.at[idx, "capital_return"] = capital_return
     return day_pnl, capital_return
 
 class AbstractImplementationException(Exception):
@@ -47,10 +59,10 @@ class Alpha():
         portfolio_df = pd.DataFrame(index=trade_range)\
             .reset_index()\
             .rename(columns={"index":"datetime"})
-        portfolio_df.loc[0, "capital"] = 10000
-        portfolio_df.loc[0, "day_pnl"] = 0.0
-        portfolio_df.loc[0, "capital_return"] = 0.0
-        portfolio_df.loc[0, "nominal_return"] = 0.0
+        portfolio_df.at[0, "capital"] = 10000
+        portfolio_df.at[0, "day_pnl"] = 0.0
+        portfolio_df.at[0, "capital_return"] = 0.0
+        portfolio_df.at[0, "nominal_return"] = 0.0
         return portfolio_df
 
     def pre_compute(self, trade_range):
@@ -62,8 +74,12 @@ class Alpha():
     def compute_signal_distribution(self, eligibles, date):
         raise AbstractImplementationException("no concrete implementation for signal generation")
 
+
     def compute_meta_info(self, trade_range):
         self.pre_compute(trade_range=trade_range)
+
+        def is_any_one(x):
+            return int(np.any(x))
 
         for inst in self.insts:
             df = pd.DataFrame(index=trade_range)
@@ -75,7 +91,7 @@ class Alpha():
             self.dfs[inst]["vol"] = self.dfs[inst]["vol"].ffill().fillna(0)
             self.dfs[inst]["vol"] = np.where(self.dfs[inst]["vol"] < 0.005, 0.005, self.dfs[inst]["vol"])
             sampled = self.dfs[inst]["close"] != self.dfs[inst]["close"].shift(1).bfill()
-            eligible = sampled.rolling(5).apply(lambda x: int(np.any(x))).fillna(0)
+            eligible = sampled.rolling(5).apply(is_any_one, raw=True).fillna(0)
             self.dfs[inst]["eligible"] = eligible.astype(int) & (self.dfs[inst]["close"] > 0).astype(int)
         
         self.post_compute(trade_range=trade_range)
@@ -85,6 +101,7 @@ class Alpha():
         ann_realized_vol = np.sqrt(ewmas[-1] * 252)
         return target_vol / ann_realized_vol * ewstrats[-1]
 
+    @timeme
     def run_simulation(self):
         print('running sim')
         date_range = pd.date_range(start=self.start, end=self.end, freq="D")
@@ -96,14 +113,14 @@ class Alpha():
         self.strat_scalars = []
         
         for i in portfolio_df.index:
-            date = portfolio_df.loc[i, "datetime"]
+            date = portfolio_df.at[i, "datetime"]
 
-            eligibles = [inst for inst in self.insts if self.dfs[inst].loc[date, "eligible"]]
+            eligibles = [inst for inst in self.insts if self.dfs[inst].at[date, "eligible"]]
             non_eligibles = [inst for inst in self.insts if inst not in eligibles]
             strat_scalar = 2
 
             if i != 0:
-                date_prev = portfolio_df.loc[i-1, "datetime"]
+                date_prev = portfolio_df.at[i-1, "datetime"]
 
                 strat_scalar = self.get_strat_scalar(
                     target_vol=self.portfolio_vol,
@@ -128,10 +145,10 @@ class Alpha():
             forecasts, forecast_chips = self.compute_signal_distribution(eligibles, date)
 
             for inst in non_eligibles:
-                portfolio_df.loc[i, "{} w".format(inst)] = 0
-                portfolio_df.loc[i, "{} units".format(inst)] = 0
+                portfolio_df.at[i, "{} w".format(inst)] = 0
+                portfolio_df.at[i, "{} units".format(inst)] = 0
 
-            vol_target = (self.portfolio_vol / np.sqrt(252)) * portfolio_df.loc[i, "capital"]
+            vol_target = (self.portfolio_vol / np.sqrt(252)) * portfolio_df.at[i, "capital"]
             
             nominal_total = 0
             for inst in eligibles:
@@ -141,20 +158,20 @@ class Alpha():
                 position = scaled_forecast \
                     * strat_scalar \
                     * vol_target \
-                    / (self.dfs[inst].loc[date, "vol"] * self.dfs[inst].loc[date, "close"])
+                    / (self.dfs[inst].at[date, "vol"] * self.dfs[inst].at[date, "close"])
 
 
-                portfolio_df.loc[i, inst + " units"] = position
-                nominal_total += abs(position * self.dfs[inst].loc[date, "close"])
+                portfolio_df.at[i, inst + " units"] = position
+                nominal_total += abs(position * self.dfs[inst].at[date, "close"])
 
             for inst in eligibles:
-                units = portfolio_df.loc[i, inst + " units"]
-                nominal_inst = units * self.dfs[inst].loc[date, "close"]
+                units = portfolio_df.at[i, inst + " units"]
+                nominal_inst = units * self.dfs[inst].at[date, "close"]
                 inst_w = nominal_inst / nominal_total
-                portfolio_df.loc[i, inst + " w"] = inst_w
+                portfolio_df.at[i, inst + " w"] = inst_w
 
-            portfolio_df.loc[i, "nominal"] = nominal_total
-            portfolio_df.loc[i, "leverage"] = nominal_total / portfolio_df.loc[i, "capital"]
+            portfolio_df.at[i, "nominal"] = nominal_total
+            portfolio_df.at[i, "leverage"] = nominal_total / portfolio_df.at[i, "capital"]
 
         return portfolio_df.set_index("datetime", drop=True)
     
@@ -180,5 +197,5 @@ class Portfolio(Alpha):
         for inst in self.insts:
             for i in range(len(self.stratdfs)):
                 # risk parity allocation
-                forecasts[inst] += self.positions[inst].loc[date, i] * (1/len(self.stratdfs))
+                forecasts[inst] += self.positions[inst].at[date, i] * (1/len(self.stratdfs))
         return forecasts, np.sum(np.abs(list(forecasts.values())))
