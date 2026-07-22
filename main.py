@@ -6,6 +6,13 @@ from datetime import datetime
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from utils import save_pickle, load_pickle
+from utils import timeme
+from alpha.alpha1 import Alpha1
+from alpha.alpha2 import Alpha2
+from alpha.alpha3 import Alpha3
+from utils import Portfolio
+import numpy as np
+import matplotlib.pyplot as plt
 
 def get_sp500_tickers():
     # wikipedia having issues, hard coded list
@@ -62,7 +69,6 @@ def get_histories(tickers, period_starts, period_ends, granularity="1d"):
     return tickers, dfs
 
 def get_ticker_dfs(start,end):
-    from utils import load_pickle, save_pickle
     try:
         tickers, ticker_dfs = load_pickle("dataset.obj")
     except Exception as err:
@@ -74,44 +80,24 @@ def get_ticker_dfs(start,end):
         save_pickle("dataset.obj", (tickers, ticker_dfs)) 
     return tickers, ticker_dfs
 
-from utils import Alpha
+def main():
+    period_start = datetime(2010,1,1)
+    period_end = datetime.now()
+    tickers, ticker_dfs = get_ticker_dfs(start=period_start, end=period_end)
 
-period_start = datetime(2010,1,1)
-period_end = datetime.now()
-tickers, ticker_dfs = get_ticker_dfs(start=period_start, end=period_end)
+    testfor = 20
+    tickers = tickers[:testfor]
 
-testfor = 20
-tickers = tickers[:testfor]
+    alpha1 = Alpha1(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
+    alpha2 = Alpha2(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
+    alpha3 = Alpha3(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
 
-from alpha.alpha1 import Alpha1
-from alpha.alpha2 import Alpha2
-from alpha.alpha3 import Alpha3
-from utils import Portfolio
-import numpy as np
-import matplotlib.pyplot as plt
+    df1 = alpha1.run_simulation()
+    print(list(df1.capital)[-1])
+    # df2 = alpha2.run_simulation()
+    # df3 = alpha3.run_simulation()
 
-alpha1 = Alpha1(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
-alpha2 = Alpha2(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
-alpha3 = Alpha3(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end)
+if __name__ == "__main__":
+    main()
 
-df1 = alpha1.run_simulation()
-df2 = alpha2.run_simulation()
-df3 = alpha3.run_simulation()
-save_pickle("simulations.obj", (df1, df2, df3))
-# (df1, df2, df3) = load_pickle("simulations.obj")
-# df1 = df1.set_index("datetime", drop=True)
-# df2 = df2.set_index("datetime", drop=True)
-# df3 = df3.set_index("datetime", drop=True)
-
-portfolio = Portfolio(insts=tickers, dfs=ticker_dfs, start=period_start, end=period_end, stratdfs=[df1,df2,df3])
-df4 = portfolio.run_simulation()
-
-log_return = lambda df: np.log((1 + df.capital_return).cumprod())
-plt.plot(log_return(df1), label="1")
-plt.plot(log_return(df2), label="2")
-plt.plot(log_return(df3), label="3")
-plt.plot(log_return(df4), label="4")
-plt.show()
-
-nzr = lambda df: df.capital_return.loc[df.capital_return != 0]
-print(np.std(nzr(df4)) * np.sqrt(252))
+ 
